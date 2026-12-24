@@ -1,0 +1,18 @@
+{
+  "uid": "quote",
+  "type": "app-function",
+  "config": {
+    "entrypoint": "/app/functions/quote.js",
+    "secretKeys": [
+      "API_BASE",
+      "EXAMPLE_API_KEY"
+    ],
+    "endpoint": {
+      "path": "quote",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    }
+  }
+}

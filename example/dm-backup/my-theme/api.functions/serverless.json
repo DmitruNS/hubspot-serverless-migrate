@@ -1,0 +1,10 @@
+{
+  "runtime": "nodejs20.x",
+  "version": "1.0",
+  "environment": { "API_BASE": "https://api.example.com" },
+  "secrets": ["EXAMPLE_API_KEY"],
+  "endpoints": {
+    "events/update": { "method": "POST", "file": "update.js" },
+    "quote": { "method": ["GET", "POST"], "file": "quote.js" }
+  }
+}

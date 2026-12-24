@@ -1,0 +1,17 @@
+{
+  "uid": "events_update",
+  "type": "app-function",
+  "config": {
+    "entrypoint": "/app/functions/events-update.js",
+    "secretKeys": [
+      "API_BASE",
+      "EXAMPLE_API_KEY"
+    ],
+    "endpoint": {
+      "path": "events/update",
+      "methods": [
+        "POST"
+      ]
+    }
+  }
+}
