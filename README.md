@@ -96,6 +96,29 @@ These come from [HubSpot's migration guide](https://developers.hubspot.com/docs/
 
 The script doesn't rewrite your pages. It lists every `/_hcms/api/` call so you can switch them one function at a time, as HubSpot's guide recommends, and roll back by restoring the old URL.
 
+## Run your functions locally
+
+Project functions run on HubSpot's servers, and `hs project dev` only starts a local server for UI extensions, so every change to a CMS function means `hs project upload` and a build. `dev-server.js` in this repo gives you a loop of a second or two for the code itself. Copy it into the project root, next to `hsproject.json`:
+
+```
+cp dev-server.js my-functions/
+cd my-functions
+(cd src/app/functions && npm install)   # once, so require() finds your packages
+printf 'API_BASE=https://api.example.com\n' > .env   # your secrets, one NAME=value per line; keep .env out of git
+node dev-server.js                      # port 3000, or: node dev-server.js 3001
+```
+
+Then call your endpoints the way your pages do, on localhost:
+
+```
+curl "http://localhost:3000/hs/serverless/quote?name=Ada"
+curl -X POST -H "Content-Type: application/json" -d '{"id":"42"}' http://localhost:3000/hs/serverless/events/update
+```
+
+It reads every `*-hsmeta.json`, so paths and allowed methods match what you deploy, and answers 404 and 405 for the rest. `context.params` values are arrays of strings and `context.body` is `{}` without a body, as on HubSpot; secrets from `.env` land in `process.env`. It loads your code again on each request: save a file and the next call runs it, no restart. The wrappers this script writes run under it too, so you can check each moved function before the first upload. For the example, `quote` answers 500 with `Cannot read properties of undefined (reading 'timeRemaining')`, which is the `context.limits` line MIGRATION.md tells you to change.
+
+What it can't reproduce: `context.contact` (HubSpot fills it in for a logged-in member; add a fake one to the context while you work on membership logic), the Node version of your platform, the 15-second timeout, rate limits, and `Set-Cookie` on a live page. Confirm those with one `hs project upload` once the code does what you want.
+
 ## Before you start
 
 - HubSpot's guide says serverless functions require Content Hub Enterprise. If your account doesn't have it, you have no active design manager functions to move.
@@ -109,7 +132,7 @@ The script doesn't rewrite your pages. It lists every `/_hcms/api/` call so you 
 python -m unittest -v test_hs_migrate
 ```
 
-Two tests run the generated wrapper in Node and are skipped when Node isn't installed. The tests check the generated files and wrappers locally; they don't upload anything to HubSpot.
+Three tests run Node: two call the generated wrappers, one starts `dev-server.js` on the example project and sends requests to it. They are skipped when Node isn't installed. The tests check the generated files, wrappers and local server on your machine; they don't upload anything to HubSpot.
 
 ## Need it done before February 1?
 

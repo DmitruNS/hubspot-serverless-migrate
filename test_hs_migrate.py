@@ -1,9 +1,12 @@
 import json
 import os
 import shutil
+import socket
 import subprocess
 import tempfile
 import unittest
+import urllib.error
+import urllib.request
 
 import hs_migrate as hm
 
@@ -68,6 +71,52 @@ class MigrateTests(unittest.TestCase):
         script = "require('./quote.js').main({params:{}}).then(()=>process.exit(1),()=>process.exit(0))"
         self.assertEqual(subprocess.run(["node", "-e", script], cwd=self.funcs).returncode, 0)
 
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_dev_server(self):
+        shutil.copy(os.path.join(HERE, "dev-server.js"), self.project)
+        with open(os.path.join(self.funcs, "hello-hsmeta.json"), "w") as fh:
+            json.dump({"uid": "hello", "type": "app-function", "config": {
+                "entrypoint": "/app/functions/hello.js", "secretKeys": ["GREETING"],
+                "endpoint": {"path": "members/hello", "methods": ["GET", "POST"]}}}, fh)
+        hello = os.path.join(self.funcs, "hello.js")
+        with open(hello, "w") as fh:
+            fh.write("exports.main = async (c) => ({ statusCode: 200, body: { msg: process.env.GREETING + ', ' + "
+                     "(c.params.name || ['friend'])[0], body: c.body } });\n")
+        with open(os.path.join(self.project, ".env"), "w") as fh:
+            fh.write('GREETING="Hi"\n')
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        srv = subprocess.Popen(["node", "dev-server.js", str(port)], cwd=self.project,
+                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        self.addCleanup(srv.stdout.close)
+        self.addCleanup(srv.wait)
+        self.addCleanup(srv.kill)
+        srv.stdout.readline()
+        base = f"http://127.0.0.1:{port}/hs/serverless/"
+
+        def call(path, method="GET", data=None):
+            req = urllib.request.Request(base + path, method=method, data=data,
+                                         headers={"Content-Type": "application/json"})
+            try:
+                with urllib.request.urlopen(req, timeout=5) as r:
+                    return r.status, r.read().decode()
+            except urllib.error.HTTPError as e:
+                return e.code, e.read().decode()
+
+        self.assertEqual(call("members/hello?name=Ann"), (200, '{"msg":"Hi, Ann","body":{}}'))
+        self.assertEqual(call("members/hello", "POST", b'{"a":1}'), (200, '{"msg":"Hi, friend","body":{"a":1}}'))
+        with open(hello) as fh:
+            code = fh.read()
+        with open(hello, "w") as fh:
+            fh.write(code.replace("msg:", "message:"))
+        self.assertEqual(call("members/hello?name=Ann")[1], '{"message":"Hi, Ann","body":{}}')
+        status, text = call("quote?name=Ada")
+        self.assertEqual(status, 500)
+        self.assertIn("timeRemaining", text)
+        self.assertEqual(call("quote", "DELETE")[0], 405)
+        self.assertEqual(call("nope")[0], 404)
+        self.assertEqual(call("members/hello", "POST", b"a=1"), (400, "send JSON"))
 
 class UnitTests(unittest.TestCase):
     def test_methods(self):
