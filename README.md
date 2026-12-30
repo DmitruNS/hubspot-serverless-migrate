@@ -138,6 +138,8 @@ Three tests run Node: two call the generated wrappers, one starts `dev-server.js
 
 I can move your functions for a fixed price: the project built and uploaded, each new endpoint compared with the old one, your pages switched over and checked on the live site, before the shutdown date. Open an issue titled "Migration help" with the endpoint table from your MIGRATION.md, and I'll reply with a price and a date.
 
+Fixed prices, the $49 audit and how ordering works are on one page: https://crewzo.dev/hubspot/
+
 ## License
 
 MIT
